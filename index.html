@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no,viewport-fit=cover">
+<title>那里已经没有人了</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif}
+
+/* 竖屏提示 */
+#rotate-hint{position:fixed;inset:0;background:#fafafa;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+#rotate-hint p{font-size:13px;letter-spacing:.2em;color:#555}
+#rotate-hint .ph{width:50px;height:70px;border:2px solid #0a0a0a;border-radius:8px;animation:rh 2s ease-in-out infinite}
+@keyframes rh{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
+@media(orientation:portrait){#rotate-hint{display:flex!important}}
+
+/* 预加载 */
+#preloader{position:fixed;inset:0;background:#fafafa;z-index:8888;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;transition:opacity .8s}
+#preloader.done{opacity:0;pointer-events:none}
+#preloader .p-title{font-size:22px;letter-spacing:.4em;font-weight:200;color:#0a0a0a}
+#preloader .p-sub{font-size:11px;letter-spacing:.5em;color:#999;font-style:italic;font-family:"Times New Roman",serif}
+#preloader .bar-wrap{width:200px;height:1px;background:#ddd;margin-top:20px}
+#preloader .bar-fill{height:100%;background:#0a0a0a;width:0%;transition:width .3s}
+#preloader .pct{font-size:11px;color:#999;letter-spacing:.2em;margin-top:8px}
+
+/* 主舞台 */
+#game{position:relative;width:100vw;height:100vh;overflow:hidden;display:none}
+#game.show{display:block}
+
+/* 图层容器 */
+#layers{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);aspect-ratio:1440/810}
+@media(min-aspect-ratio:1440/810){#layers{height:100vh;width:auto}}
+@media(max-aspect-ratio:1440/810){#layers{width:100vw;height:auto}}
+
+#layers img.layer{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+
+.z-bg{z-index:1}
+.z-char{z-index:2;transition:opacity .5s}
+.z-decor{z-index:3}
+.z-dialog{z-index:4}
+.z-topbar{z-index:5}
+.z-sidebar{z-index:6}
+.z-hotspot{z-index:10}
+
+.char-img{opacity:0}
+.char-img.active{opacity:1}
+
+/* 文字层 */
+#text-layer{position:absolute;top:0;left:0;width:100%;height:100%;z-index:8;pointer-events:none}
+
+#speaker-name{
+  position:absolute;
+  left:20%;bottom:24%;
+  font-size:11px;            /* ← 字号，改这个调大小 */
+  color:#FFFFFF;
+  font-weight:400;           /* ← 400=正常 700=粗体 */
+  letter-spacing:.15em;
+  white-space:nowrap;
+  transform:rotate(-3deg);   /* ← 倾斜角度，负数=左倾，改数字调角度 */
+  text-shadow:0 0 4px rgba(0,0,0,.3);
+}
+
+#dialog-text{
+  position:absolute;
+  left:17.5%;right:18%;bottom:8%;height:14%;
+  font-size:13px;            /* ← 字号 */
+  color:#0a0a0a;
+  font-weight:700;           /* ← 改成400，不粗了 */
+  line-height:2;
+  letter-spacing:.06em;
+  overflow:hidden;
+}
+#dialog-text.narration{
+  color:#333;                /* ← 颜色稍浅 */
+  font-weight:400;           /* ← 正常粗细 */
+  /* 没有 font-style:italic 就不会斜 */
+}
+
+.next-ind{display:inline-block;margin-left:4px;opacity:.4;animation:bl 1.4s ease-in-out infinite;font-weight:400}
+@keyframes bl{0%,100%{opacity:.1}50%{opacity:.7}}
+
+/* 热区 */
+.hotspot-layer{position:absolute;top:0;left:0;width:100%;height:100%}
+.hotspot{position:absolute;cursor:pointer}
+
+/* 顶栏5按钮 */
+.hs-save{left:61%;top:5%;width:5%;height:6.5%}
+.hs-load{left:68.5%;top:5%;width:5%;height:6.5%}
+.hs-option{left:76%;top:5%;width:5%;height:6.5%}
+.hs-skip{left:83.5%;top:5%;width:5%;height:6.5%}
+.hs-menu{left:91%;top:5%;width:5%;height:6.5%}
+
+/* 右侧4按钮 */
+.hs-auto{right:4.5%;top:37.5%;width:6%;height:10.5%}
+.hs-backlog{right:4.5%;top:52%;width:6%;height:10.5%}
+.hs-hide{right:4.5%;top:66.5%;width:6%;height:10.5%}
+.hs-quit{right:4.5%;top:81%;width:6%;height:10.5%}
+
+/* 对话点击区 */
+#dialog-click{top:60%;height:40%;cursor:pointer}
+
+/* 选项 */
+#choices-layer{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:clamp(8px,1.2vh,14px);background:rgba(250,250,250,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:0 15vw}
+#choices-layer.show{display:flex}
+.choice-btn{width:100%;max-width:480px;padding:clamp(10px,1.5vh,16px) 20px;background:rgba(255,255,255,.88);border:.5px solid #0a0a0a;border-radius:2px;font-size:clamp(12px,1.4vw,16px);cursor:pointer;transition:all .2s;font-family:inherit;color:#0a0a0a;letter-spacing:.08em;text-align:center;font-weight:700}
+.choice-btn:hover,.choice-btn:active{background:#0a0a0a;color:#fafafa}
+
+/* 菜单 */
+#menu-overlay{position:absolute;inset:0;z-index:50;background:rgba(250,250,250,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;backdrop-filter:blur(16px)}
+#menu-overlay.show{display:flex}
+#menu-overlay h2{font-size:20px;letter-spacing:.4em;font-weight:300;margin-bottom:30px}
+#menu-overlay button{padding:12px 48px;background:transparent;border:.5px solid #0a0a0a;color:#0a0a0a;font-size:12px;letter-spacing:.3em;cursor:pointer;font-family:inherit;transition:all .2s;min-width:200px;font-weight:700}
+#menu-overlay button:hover{background:#0a0a0a;color:#fafafa}
+
+/* 存档/读档面板 */
+#save-overlay,#load-overlay{position:absolute;inset:0;z-index:51;
+  background:rgba(250,250,250,.96);display:none;align-items:center;justify-content:center;
+  backdrop-filter:blur(16px)}
+#save-overlay.show,#load-overlay.show{display:flex}
+
+#save-panel,#load-panel{width:90%;max-width:540px;max-height:85vh;display:flex;flex-direction:column}
+.sp-header{display:flex;justify-content:space-between;align-items:center;
+  padding:14px 4px;border-bottom:.5px solid #ddd;margin-bottom:14px}
+.sp-header span{font-size:14px;letter-spacing:.3em;font-weight:400}
+.sp-close{width:28px;height:28px;cursor:pointer;font-size:18px;color:#555}
+
+#save-slots,#load-slots{display:flex;flex-direction:column;gap:10px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+.slot{width:100%;padding:14px 16px;background:#fff;border:.5px solid #ddd;
+  cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:14px}
+.slot:hover,.slot:active{background:#f5f5f5;border-color:#0a0a0a}
+.slot.empty{border-style:dashed;border-color:#ccc;cursor:pointer}
+.slot.empty:active{background:#f0f0f0}
+
+.slot-num{font-size:18px;font-weight:700;color:#ccc;min-width:28px;text-align:center}
+.slot-info{flex:1;min-width:0}
+.slot-day{font-size:12px;font-weight:700;color:#0a0a0a;letter-spacing:.1em;margin-bottom:2px}
+.slot-time{font-size:10px;color:#999;letter-spacing:.1em}
+.slot-text{font-size:11px;color:#666;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot-empty-text{font-size:11px;color:#ccc;letter-spacing:.1em}
+
+.slot-del{font-size:16px;color:#ccc;padding:4px 8px;cursor:pointer;flex-shrink:0}
+.slot-del:hover{color:#f55}
+
+/* 回顾 */
+#backlog-overlay{position:absolute;inset:0;z-index:45;background:rgba(250,250,250,.95);display:none;flex-direction:column;backdrop-filter:blur(16px);overflow:hidden}
+#backlog-overlay.show{display:flex}
+#backlog-header{padding:16px 28px;display:flex;justify-content:space-between;align-items:center;border-bottom:.5px solid #ddd}
+#backlog-header span{font-size:12px;letter-spacing:.3em;color:#555;font-weight:700}
+#backlog-close{width:28px;height:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;color:#0a0a0a}
+#backlog-list{flex:1;overflow-y:auto;padding:20px 28px;-webkit-overflow-scrolling:touch}
+.backlog-item{margin-bottom:16px;padding-bottom:16px;border-bottom:.5px solid #eee}
+.backlog-item .bl-speaker{font-size:11px;color:#888;letter-spacing:.2em;margin-bottom:4px;font-weight:700}
+.backlog-item .bl-text{font-size:13px;line-height:1.8;color:#333;font-weight:700}
+
+/* 标题画面 */
+#title-screen{position:absolute;inset:0;z-index:60;background:#000;transition:opacity .8s;overflow:hidden}
+#title-screen.hidden{opacity:0;pointer-events:none}
+
+/* 淡入淡出 */
+#fade{position:absolute;inset:0;z-index:55;background:#fafafa;opacity:0;pointer-events:none;transition:opacity .6s}
+#fade.show{opacity:1;pointer-events:all}
+
+/* 隐藏UI */
+/* 替换原来的隐藏规则 */
+#game.hide-ui .z-decor,
+#game.hide-ui .z-dialog,
+#game.hide-ui .z-topbar,
+#game.hide-ui .z-sidebar,
+#game.hide-ui #text-layer{opacity:0;pointer-events:none;transition:opacity .3s}
+
+#game.hide-ui .hotspot-layer{opacity:0;pointer-events:none;transition:opacity .3s}
+
+#game.hide-ui #restore-click{display:block}
+
+/* 自动模式指示 */
+#auto-indicator{position:absolute;top:20%;right:4%;z-index:9;color:#0a0a0a;font-size:11px;letter-spacing:.3em;font-weight:700;opacity:0;transition:opacity .3s}
+#auto-indicator.show{opacity:1}
+#restore-click{display:none;position:absolute;inset:0;z-index:100;cursor:pointer}
+/* 设置面板 */
+#option-overlay{position:absolute;inset:0;z-index:50;background:rgba(250,250,250,.94);
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(16px)}
+#option-overlay.show{display:flex}
+
+.opt-inner{width:80%;max-width:400px;display:flex;flex-direction:column;gap:20px;align-items:center}
+.opt-inner h2{font-size:16px;letter-spacing:.4em;font-weight:300;margin-bottom:10px}
+
+.opt-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.opt-label{font-size:12px;letter-spacing:.2em;color:#333;min-width:70px}
+
+.opt-range{flex:1;height:2px;-webkit-appearance:none;appearance:none;background:#ccc;outline:none;border-radius:1px}
+.opt-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:#0a0a0a;border-radius:50%;cursor:pointer}
+
+.opt-switch{width:40px;height:22px;background:#ccc;border-radius:11px;position:relative;cursor:pointer;transition:background .3s}
+.opt-switch[data-on="true"]{background:#0a0a0a}
+.opt-dot{position:absolute;top:3px;left:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:transform .3s}
+.opt-switch[data-on="true"] .opt-dot{transform:translateX(18px)}
+
+.opt-close{margin-top:20px;padding:10px 40px;background:transparent;border:.5px solid #0a0a0a;
+  color:#0a0a0a;font-size:12px;letter-spacing:.3em;cursor:pointer;font-family:inherit;transition:all .2s}
+.opt-close:hover{background:#0a0a0a;color:#fafafa}
+
+/* 名字输入弹窗 */
+#name-input-layer{
+  position:absolute;inset:0;z-index:20;
+  display:none;align-items:center;justify-content:center;
+  background:rgba(250,250,250,.45);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+#name-input-layer.show{display:flex}
+
+.name-box{
+  display:flex;flex-direction:column;align-items:center;gap:16px;
+  background:rgba(255,255,255,.92);padding:32px 40px;
+  border:.5px solid #0a0a0a;border-radius:4px;
+}
+.name-hint{
+  font-size:14px;letter-spacing:.2em;color:#333;font-weight:700;
+}
+#name-field{
+  width:200px;padding:10px 14px;
+  border:none;border-bottom:1.5px solid #0a0a0a;
+  background:transparent;text-align:center;
+  font-size:18px;font-family:inherit;color:#0a0a0a;
+  letter-spacing:.15em;outline:none;
+}
+#name-field::placeholder{color:#ccc;font-size:13px}
+#name-confirm{
+  margin-top:8px;padding:10px 40px;
+  background:transparent;border:.5px solid #0a0a0a;
+  color:#0a0a0a;font-size:12px;letter-spacing:.3em;
+  cursor:pointer;font-family:inherit;transition:all .2s;
+}
+#name-confirm:hover,#name-confirm:active{
+  background:#0a0a0a;color:#fafafa;
+}
+
+</style>
+</head>
+<body>
+
+<div id="rotate-hint"><div class="ph"></div><p>请横屏体验</p></div>
+
+<div id="preloader">
+  <div class="p-sub">a short visual novel</div>
+  <div class="p-title">那里已经没有人了</div>
+  <div class="p-sub">there is no one there anymore</div>
+  <div class="bar-wrap"><div class="bar-fill" id="bar-fill"></div></div>
+  <div class="pct" id="pct">0%</div>
+</div>
+
+<div id="game">
+  <div id="layers">
+    <img class="layer z-bg" id="bg-img" src="" alt="">
+    <img class="layer z-char char-img" id="char1" src="" alt="">
+    <img class="layer z-char char-img" id="char2" src="" alt="">
+    <img class="layer z-decor" id="decor-img" src="" alt="">
+    <img class="layer z-dialog" id="dialog-img" src="" alt="">
+    <img class="layer z-topbar" id="topbar-img" src="" alt="">
+    <img class="layer z-sidebar" id="sidebar-img" src="" alt="">
+
+    <div id="text-layer">
+      <div id="speaker-name"></div>
+      <div id="dialog-text"></div>
+    </div>
+
+    <div id="auto-indicator">AUTO</div>
+
+       <div id="restore-click"></div>
+    <div class="hotspot-layer z-hotspot">
+      <div class="hotspot hs-save" data-act="save"></div>
+      <div class="hotspot hs-load" data-act="load"></div>
+      <div class="hotspot hs-option" data-act="option"></div>
+      <div class="hotspot hs-skip" data-act="skip"></div>
+      <div class="hotspot hs-menu" data-act="menu"></div>
+      <div class="hotspot hs-auto" data-act="auto"></div>
+      <div class="hotspot hs-backlog" data-act="backlog"></div>
+      <div class="hotspot hs-hide" data-act="hide"></div>
+      <div class="hotspot hs-quit" data-act="quit"></div>
+    </div>
+    <!-- 缩小宽度，不盖住右侧按钮 -->
+<div class="hotspot-layer z-hotspot" id="dialog-click" style="top:60%;height:40%;width:88%;cursor:pointer"></div>
+    <div id="choices-layer"></div>
+  </div>
+
+<!-- 名字输入弹窗 -->
+<div id="name-input-layer">
+  <div class="name-box">
+    <p class="name-hint">我的名字是？</p>
+    <input type="text" id="name-field" maxlength="8" placeholder="输入你的名字">
+    <button id="name-confirm">确定</button>
+  </div>
+</div>
+
+  <div id="backlog-overlay">
+    <div id="backlog-header"><span>回 顾</span><div id="backlog-close">✕</div></div>
+    <div id="backlog-list"></div>
+  </div>
+
+  <div id="menu-overlay">
+    <h2>MENU</h2>
+    <button data-m="resume">继续游戏</button>
+    <button data-m="save">保存进度</button>
+    <button data-m="load">读取进度</button>
+    <button data-m="restart">重新开始</button>
+  </div>
+
+<!-- 存档面板 -->
+<div id="save-overlay">
+  <div id="save-panel">
+    <div class="sp-header">
+      <span>存 档</span>
+      <div class="sp-close" id="save-close">✕</div>
+    </div>
+    <div id="save-slots"></div>
+  </div>
+</div>
+
+<!-- 读档面板 -->
+<div id="load-overlay">
+  <div id="load-panel">
+    <div class="sp-header">
+      <span>读 档</span>
+      <div class="sp-close" id="load-close">✕</div>
+    </div>
+    <div id="load-slots"></div>
+  </div>
+</div>
+
+<!-- 设置面板 -->
+<div id="option-overlay">
+  <div class="opt-inner">
+    <h2>设 置</h2>
+
+    <div class="opt-row">
+      <span class="opt-label">音效</span>
+      <div class="opt-switch" id="sw-sfx" data-on="true"><div class="opt-dot"></div></div>
+    </div>
+
+    <div class="opt-row">
+      <span class="opt-label">音效音量</span>
+      <input type="range" class="opt-range" id="rng-sfx" min="0" max="100" value="60">
+    </div>
+
+    <div class="opt-row">
+      <span class="opt-label">背景音乐</span>
+      <div class="opt-switch" id="sw-bgm" data-on="true"><div class="opt-dot"></div></div>
+    </div>
+
+    <div class="opt-row">
+      <span class="opt-label">音乐音量</span>
+      <input type="range" class="opt-range" id="rng-bgm" min="0" max="100" value="30">
+    </div>
+
+    <div class="opt-row">
+      <span class="opt-label">文字速度</span>
+      <input type="range" class="opt-range" id="rng-speed" min="10" max="80" value="35">
+    </div>
+
+    <button class="opt-close" id="opt-close-btn">关闭</button>
+  </div>
+</div>
+
+<div id="title-screen">
+
+<!-- 鸣谢按钮 -->
+<div id="credit-btn" style="position:absolute;right:20px;bottom:20px;z-index:10;color:rgba(255,255,255,0.5);font-size:10px;letter-spacing:0.1em;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.3);padding-bottom:2px;">CREDIT</div>
+
+<!-- 鸣谢弹窗 -->
+<div id="credit-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:100;display:none;align-items:center;justify-content:center;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);">
+  <div style="background:#fff;padding:30px;max-width:300px;text-align:center;border-radius:2px;">
+    <h3 style="font-size:14px;margin-bottom:20px;letter-spacing:0.2em;color:#000;">鸣 谢</h3>
+    <p style="font-size:12px;line-height:1.8;color:#555;margin-bottom:20px;letter-spacing:0.05em;">
+      感谢 <strong style="color:#000;">larse</strong><br>
+      小红书号：2213150065<br>
+      提供背景音乐：<br>
+      <strong>【化作少女的鸟】</strong>
+    </p>
+    <button id="credit-close" style="background:#000;color:#fff;border:none;padding:8px 30px;font-size:11px;cursor:pointer;letter-spacing:0.2em;">关闭</button>
+  </div>
+</div>
+<img id="title-bg" src="" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">
+<img id="title-btn" src="" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;cursor:pointer">
+</div>
+
+  <div id="fade"></div>
+</div>
+
+<script>
+
+/* ============ 音效系统 ============ */
+let _ctx;
+function getCtx(){
+  if(!_ctx) _ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if(_ctx.state==="suspended") _ctx.resume();
+  return _ctx;
+}
+
+// 音效设置
+const SFX = {
+  enabled: true,   // 音效开关
+  volume: 0.06,    // 音效音量
+  bgmEnabled: true,// BGM开关
+  bgmVolume: 0.3,  // BGM音量
+};
+
+// 打字音效
+function sfxType(){
+  if(!SFX.enabled) return;
+  const ctx=getCtx(),t=ctx.currentTime;
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.connect(g);g.connect(ctx.destination);
+  o.type="sine";
+  o.frequency.value=2200;
+  g.gain.setValueAtTime(SFX.volume,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.025);
+  o.start(t);o.stop(t+0.03);
+}
+
+// 选项确认音效
+function sfxSelect(){
+  if(!SFX.enabled) return;
+  const ctx=getCtx(),t=ctx.currentTime;
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.connect(g);g.connect(ctx.destination);
+  o.type="sine";
+  o.frequency.setValueAtTime(500,t);
+  o.frequency.exponentialRampToValueAtTime(900,t+0.1);
+  g.gain.setValueAtTime(SFX.volume*2,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.15);
+  o.start(t);o.stop(t+0.15);
+}
+
+// ===== BGM =====
+let bgmAudio = null;
+
+function startBGM(){
+  if(!SFX.bgmEnabled) return;  // ← 关了就不播
+  if(bgmAudio){ bgmAudio.play().catch(()=>{}); return; }
+  bgmAudio = new Audio("http://music.163.com/song/media/outer/url?id=2704247056.mp3");
+  bgmAudio.loop = true;
+  bgmAudio.volume = SFX.bgmVolume;
+  // 备用循环：万一loop不生效，手动重播
+  bgmAudio.addEventListener("ended", () => {
+    if(SFX.bgmEnabled){
+      bgmAudio.currentTime = 0;
+      bgmAudio.play().catch(()=>{});
+    }
+  });
+  bgmAudio.play().catch(()=>{});
+}
+
+function stopBGM(){
+  if(bgmAudio){ bgmAudio.pause(); }
+}
+
+function setBGMVolume(val){
+  SFX.bgmVolume = val;
+  if(bgmAudio) bgmAudio.volume = val;
+}
+
+/* ============ 资源 ============ */
+const IMG = {
+titleBg:  "https://img.heliar.top/file/1778178147956_无标题118_20260508022154.png",
+  titleBtn: "https://img.heliar.top/file/1778176343184_无标题118_20260508015159.png",
+  bg1:     "https://img.heliar.top/file/1778168811090_无标题114_20260507234347.png",
+  topbar:  "https://img.heliar.top/file/1778168807572_无标题114_20260507234402.png",
+  dialog:  "https://img.heliar.top/file/1778168803301_无标题114_20260507234411.png",
+  decor:   "https://img.heliar.top/file/1778168803234_无标题114_20260507234424.png",
+  sidebar: "https://img.heliar.top/file/1778168799471_无标题114_20260507234430.png",
+  char1:   "https://img.heliar.top/file/1778168793516_无标题114_20260507234523.png",
+  char2:   "https://img.heliar.top/file/1778168796440_无标题114_20260507234559.png",
+};
+
+/* 预加载 */
+function preload(urls) {
+  return new Promise(resolve => {
+    const keys = Object.keys(urls), total = keys.length;
+    let loaded = 0;
+    keys.forEach(k => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = img.onerror = () => {
+        loaded++;
+        document.getElementById("bar-fill").style.width = (loaded / total * 100) + "%";
+        document.getElementById("pct").textContent = Math.round(loaded / total * 100) + "%";
+        if (loaded >= total) resolve();
+      };
+      img.src = urls[k];
+    });
+  });
+}
+
+/* ============ 背景 & 角色 ============ */
+const BACKGROUNDS = {
+  office: "bg1",
+};
+
+const CHARACTERS = {
+  char1: { name: "江夜", imgKey: "char1", elId: "char1" },
+  char2: { name: "柊司",  imgKey: "char2", elId: "char2" },
+};
+
+/* ============ 剧本 ============ */
+const STORY = {
+  start: "wake1",
+
+  /* ===== 引子：失忆醒来 ===== */
+  wake1: {
+    bg: "office", char: null,
+    narration: true,
+    text: "……",
+    next: "wake2"
+  },
+  wake2: {
+    narration: true,
+    text: "睁开眼。\n天花板是陌生的。光从窗帘缝隙里挤进来，刺得眼睛发酸。",
+    next: "wake3"
+  },
+  wake3: {
+    narration: true,
+    text: "头好痛。像被什么东西重重砸过一样。\n试着回忆，却什么也没有。",
+    next: "wake4"
+  },
+  wake4: {
+    narration: true,
+    text: "这是哪里？我是谁？\n……我叫什么名字来着？",
+    next: "wake5"
+  },
+  wake5: {
+    narration: true,
+    text: "你拼命地想。脑海里一片白雾。\n然后...一个名字忽然闪过。",
+    next: "name_input"
+  },
+
+  name_input: {
+    nameInput: true,
+    next: "wake6"
+  },
+
+  wake6: {
+    narration: true,
+    text: "对……我叫{name}。\n只有这个名字，有一种笃定的感觉。",
+    next: "wake7"
+  },
+  wake7: {
+    narration: true,
+    text: "住在哪里、做什么工作、认识过什么人。\n全部都是空白。",
+    next: "jy1"
+  },
+
+  /* ===== 江夜登场 ===== */
+  jy1: {
+    bg: "office", char: "char1",
+    speaker: "???",
+    text: "主人～你醒啦！",
+    next: "jy2"
+  },
+  
+  jy2: {
+    char: "char1",
+    narration: true,
+    text: "好诡异的称呼，不确定，再看看。",
+    next: "jy3"
+  },
+  
+  jy3: {
+    char: "char1",
+    narration: true,
+    text: "身边不知什么时候多了个人。\n他笑眯眯地趴在床边看着我，尾巴——好像在摇？",
+    next: "jy_choice1"
+  },
+
+  jy_choice1: {
+    char: "char1",
+    choices: [
+      { text: "你谁？", next: "jy_who" },
+      { text: "……（茫然地盯着他）", next: "jy_stare" }
+    ]
+  },
+
+  jy_who: {
+    char: "char1", speaker: "???",
+    text: "诶？",
+    next: "jy_notice"
+  },
+  jy_stare: {
+    char: "char1",
+    narration: true,
+    text: "我说不出话来。只是呆呆地看着这张陌生的脸。",
+    next: "jy_notice"
+  },
+
+  jy_notice: {
+    char: "char1",
+    narration: true,
+    text: "他歪了歪头。笑还挂在脸上，但眼睛里多了一点看不懂的情绪。",
+    next: "jy_ask"
+  },
+  jy_ask: {
+    char: "char1", speaker: "???",
+    text: "主人……？你不记得我了吗？",
+    next: "jy_choice2"
+  },
+
+  jy_choice2: {
+    char: "char1",
+    choices: [
+      { text: "不记得了。", next: "jy_react1", flags: { 坦诚: 1 } },
+      { text: "有点眼熟。", next: "jy_react2", flags: { 好感: 1 } }
+    ]
+  },
+
+  jy_react1: {
+    char: "char1",
+    narration: true,
+    text: "他愣了一瞬，竟然没有任何伤感的样子。\n相反，他嘴角的弧度好像变得更愉悦了。",
+    next: "jy_reveal"
+  },
+  jy_react2: {
+    char: "char1", speaker: "???",
+    text: "眼熟就对啦～毕竟我们之前可是一直、一直在一起的呢。",
+    next: "jy_reveal"
+  },
+
+  jy_reveal: {
+    char: "char1", speaker: "???",
+    text: "亲爱的，我是你对象呀。",
+    next: "jy_test1"
+  },
+
+  /* ===== 扩充剧情：试探与质疑 ===== */
+  jy_test1: {
+    char: "char1",
+    narration: true,
+    text: "他的身体前倾，一张漂亮的脸蛋在视线中放大。\n那种带着轻微侵略性的香气扑面而来，让你下意识想往后退。",
+    next: "jy_test2"
+  },
+  jy_test2: {
+    char: "char1", speaker: "???",
+    text: "怎么啦？这种眼神……真的像是在看陌生人一样。",
+    next: "jy_test3"
+  },
+  jy_test3: {
+    char: "char1", speaker: "???",
+    text: "那，你还记得这个吗？",
+    next: "jy_test4"
+  },
+  jy_test4: {
+    char: "char1",
+    narration: true,
+    text: "他突然伸出手，冰凉的指尖握住你的左手。\n你打了个寒颤，脑海中依然没有任何关于这个动作的回忆。",
+    next: "jy_test_choice"
+  },
+
+  jy_test_choice: {
+    char: "char1",
+    choices: [
+      { text: "别碰我。（挥开他的手）", next: "jy_reject", flags: { 隔阂: 1 } },
+      { text: "我不记得有这种习惯。", next: "jy_doubt", flags: { 质疑: 1 } },
+      { text: "（僵住不动）", next: "jy_freeze" }
+    ]
+  },
+
+  jy_reject: {
+    char: "char1", speaker: "???",
+    text: "哇，好凶……失忆了连性格都会变吗？以前你明明很喜欢的。",
+    next: "jy_name_intro"
+  },
+  jy_doubt: {
+    char: "char1", speaker: "???",
+    text: "噗，那种事情谁说得准呢？毕竟记忆这种东西，可是最容易撒谎的了。",
+    next: "jy_name_intro"
+  },
+  jy_freeze: {
+    char: "char1", speaker: "???",
+    text: "真乖。啊……不对，主人真好。",
+    next: "jy_name_intro"
+  },
+
+  jy_name_intro: {
+    char: "char1", speaker: "???",
+    text: "好了，不逗你了。重新自我介绍一下吧。",
+    next: "jy_name"
+  },
+
+  jy_name: {
+    char: "char1", speaker: "???",
+    text: "我叫江夜哦。是唯一的、永远不会背叛你的人。记住了吗～",
+    next: "jy_name2"
+  },
+
+  jy_name2: {
+    char: "char1",
+    narration: true,
+    text: "江夜。\n我在心里默念了一遍。不知道为什么，这个名字听起来很令人烦躁。",
+    next: "jy_logic_hole"
+  },
+
+  /* ===== 逻辑冲突点 ===== */
+  jy_logic_hole: {
+    char: "char1",
+    narration: true,
+    text: "你环顾四周，这间屋子充满了生活气息，却很空，空到……不像是你的家。",
+    next: "jy_logic_ask"
+  },
+
+  jy_logic_ask: {
+    char: "char1", speaker: "江夜",
+    text: "主人，你在找什么？如果是找回家的路，那你已经在那儿了。",
+    next: "jy_last_choice"
+  },
+
+  jy_last_choice: {
+    char: "char1",
+    choices: [
+      { text: "这里真的是我家？", next: "jy_final_1" },
+      { text: "为什么你叫我“主人”？", next: "jy_final_2" }
+    ]
+  },
+
+  jy_final_1: {
+    char: "char1", speaker: "江夜",
+    text: "不然呢？",
+    next: "prologue_end"
+  },
+
+  jy_final_2: {
+    char: "char1", speaker: "江夜",
+    text: "因为……这是我们之间的小情趣呀。不过既然你忘了，那以后你想叫我什么都可以哦～",
+    next: "prologue_end"
+  },
+
+  prologue_end: {
+    char: null,
+    narration: true,
+    text: "他的笑意盈盈，眼神里却透着一种让人捉摸不透的怪异感。",
+    next: "引子结束"
+  }
+};
+
+/* ============ 引擎 ============ */
+const S = {
+  cur: null, flags: {}, typing: false, full: "", idx: 0, timer: null,
+  auto: false, autoTimer: null, hidden: false, skipping: false,
+  backlog: []
+};
+
+const $ = id => document.getElementById(id);
+const nameEl = $("speaker-name"), textEl = $("dialog-text");
+const choicesEl = $("choices-layer");
+const charEls = { char1: $("char1"), char2: $("char2") };
+
+function setBG(key) {
+  if (!key) return;
+  const imgKey = BACKGROUNDS[key];
+  if (imgKey && IMG[imgKey]) $("bg-img").src = IMG[imgKey];
+}
+
+function setChar(charKey) {
+  Object.values(charEls).forEach(el => el.classList.remove("active"));
+  if (!charKey) return;
+  const ch = CHARACTERS[charKey];
+  if (ch) charEls[ch.elId].classList.add("active");
+}
+
+function typeText(str, narration, cb) {
+  clearInterval(S.timer);
+  textEl.className = narration ? "narration" : "";
+  textEl.innerHTML = "";
+  S.typing = true; S.full = str; S.idx = 0;
+  const speed = S.skipping ? 5 : (S.textSpeed || 35);
+  S.timer = setInterval(() => {
+    if (S.idx >= str.length) {
+      clearInterval(S.timer);
+      S.typing = false;
+      textEl.innerHTML = str.replace(/\n/g, "<br>") + '<span class="next-ind">▾</span>';
+      if (cb) cb();
+      return;
+    }
+    S.idx++;
+    sfxType();  // ← 加这一行
+    textEl.innerHTML = str.slice(0, S.idx).replace(/\n/g, "<br>");
+  }, speed);
+}
+
+function finishType() {
+  clearInterval(S.timer);
+  S.typing = false;
+  textEl.innerHTML = S.full.replace(/\n/g, "<br>") + '<span class="next-ind">▾</span>';
+}
+
+function showChoices(list) {
+  choicesEl.innerHTML = "";
+  list.forEach(c => {
+    if (c.condition && !c.condition(S.flags)) return;
+    const btn = document.createElement("button");
+    btn.className = "choice-btn";
+    btn.textContent = c.text;
+    btn.onclick = () => {
+      if (c.flags) for (const k in c.flags) S.flags[k] = (S.flags[k] || 0) + c.flags[k];
+      choicesEl.classList.remove("show");
+      S.backlog.push({ speaker: "▸ 选择", text: c.text });
+      go(c.next);
+    };
+    choicesEl.appendChild(btn);
+  });
+  choicesEl.classList.add("show");
+  // 停止跳过和自动
+  S.skipping = false;
+}
+
+function go(id) {
+  if (!id) {
+    textEl.innerHTML = '<span style="opacity:.5;font-weight:400">（本章结束）</span>';
+    nameEl.textContent = "";
+    S.skipping = false;
+    return;
+  }
+  const n = STORY[id];
+  if (!n) { console.warn("missing node:", id); return; }
+  S.cur = id;
+  
+  // ★ 自动存档（给"继续"按钮用）
+try {
+  localStorage.setItem("vnSave", JSON.stringify({
+    cur: S.cur,
+    flags: S.flags,
+    backlog: S.backlog,
+    playerName: S.playerName || ""
+  }));
+} catch(e){}
+
+  if (n.flags) for (const k in n.flags) S.flags[k] = (S.flags[k] || 0) + n.flags[k];
+  if (n.bg) setBG(n.bg);
+  setChar(n.char || null);
+
+  /* ★ 名字输入节点 */
+  if (n.nameInput) {
+    nameEl.textContent = "";
+    textEl.innerHTML = "";
+    showNameInput();
+    return;
+  }
+
+  if (n.choices) {
+    nameEl.textContent = "";
+    textEl.innerHTML = "";
+    showChoices(n.choices);
+    return;
+  }
+
+  /* ★ 旁白节点永远不显示说话人名字 */
+  if (n.narration) {
+    nameEl.textContent = "";
+  } else if (n.speaker) {
+    nameEl.textContent = n.speaker;
+  } else if (n.char && CHARACTERS[n.char]) {
+    nameEl.textContent = CHARACTERS[n.char].name;
+  } else {
+    nameEl.textContent = "";
+  }
+
+  /* ★ 把 {name} 替换成玩家填的名字 */
+  let txt = (n.text || "").replace(/\{name\}/g, S.playerName || "???");
+
+  S.backlog.push({ speaker: nameEl.textContent || "（旁白）", text: txt });
+
+  typeText(txt, n.narration, () => {
+    if (S.skipping) { setTimeout(() => advance(), 80); return; }
+    if (S.auto) S.autoTimer = setTimeout(() => advance(), 2200);
+  });
+}
+
+/* ★ 名字输入弹窗 */
+function showNameInput() {
+  $("name-input-layer").classList.add("show");
+  const inp = $("name-field");
+  inp.value = "";
+  setTimeout(() => inp.focus(), 300);
+}
+
+$("name-confirm").addEventListener("click", () => {
+  const val = $("name-field").value.trim();
+  if (!val) { showToast("请输入名字"); return; }
+
+  /* ★ 彩蛋：江夜 —— 永远不让用，一直撒娇 */
+  if (val === "江夜") {
+    if (!S._eggJY) S._eggJY = 0;
+    S._eggJY++;
+
+    const replies = [
+      "「这是我的名字哦～」",
+      "「不行不行～这个是我的嘛。」",
+      "「呜……你要抢我名字吗……」",
+      "「主人～换一个啦～拜托拜托～」",
+      "「再这样我要哭了哦…」",
+      "「主人你是不是故意逗我。」",
+      "「你叫江夜的话我叫什么呀。」",
+      "「真的真的真的不可以。」",
+      "「再输一百遍也不给你用哦。」",
+      "「你是不是喜欢我才想叫我的名字？是吧是吧～」",
+      "「不～行～哦～」",
+    ];
+    const idx = Math.min(S._eggJY - 1, replies.length - 1);
+    // 超出数组就随机挑
+    const msg = S._eggJY > replies.length
+      ? replies[Math.floor(Math.random() * replies.length)]
+      : replies[idx];
+
+    showToast(msg);
+    $("name-field").value = "";
+    if (S._eggJY === 1) $("name-field").placeholder = "再想想？";
+    else if (S._eggJY === 2) $("name-field").placeholder = "真的不能用……";
+    else if (S._eggJY === 3) $("name-field").placeholder = "换一个嘛～";
+    else if (S._eggJY >= 4) $("name-field").placeholder = "不给不给不给～";
+    return;
+  }
+
+if (val === "柊司") {
+    // 从 localStorage 读取计数（永久记忆）
+    let hsCount = parseInt(localStorage.getItem("eggHS") || "0");
+    hsCount++;
+    localStorage.setItem("eggHS", hsCount);
+
+    if (hsCount === 1) {
+      showToast("……突然打了个寒颤。这个名字好像不属于自己。");
+      $("name-field").value = "";
+      $("name-field").placeholder = "好像不对……";
+      return;
+    }
+    if (hsCount === 2) {
+      showToast("后脑勺一阵刺痛，好奇怪的感觉感觉。");
+      $("name-field").value = "";
+      $("name-field").placeholder = "算了……";
+      return;
+    }
+
+    // 第3次及之后：每次都震屏重启
+    showToast("「——我警告过你了。」");
+    $("name-field").value = "";
+    $("name-input-layer").classList.remove("show");
+
+    const game = $("game");
+    game.style.transition = "none";
+    let shakeCount = 0;
+    const shakeTimer = setInterval(() => {
+      const x = (Math.random() - 0.5) * 24;
+      const y = (Math.random() - 0.5) * 24;
+      game.style.transform = `translate(${x}px, ${y}px)`;
+      shakeCount++;
+      if (shakeCount > 20) {
+        clearInterval(shakeTimer);
+        game.style.transform = "";
+        const fade = $("fade");
+        fade.style.background = "#000";
+        fade.classList.add("show");
+        setTimeout(() => {
+          // 清掉自动存档，让"继续"也没用
+          localStorage.removeItem("vnSave");
+
+          // 重置游戏状态（但不清 eggHS，它永远留着）
+          S.flags = {};
+          S.backlog = [];
+          S.playerName = "";
+          S._eggJY = 0;
+          S.cur = null;
+          S.auto = false;
+          S.skipping = false;
+          $("auto-indicator").classList.remove("show");
+          nameEl.textContent = "";
+          textEl.innerHTML = "";
+          choicesEl.classList.remove("show");
+          Object.values(charEls).forEach(el => el.classList.remove("active"));
+          // 回到标题
+          $("title-screen").classList.remove("hidden");
+          fade.style.background = "#fafafa";
+          fade.classList.remove("show");
+        }, 800);
+      }
+    }, 40);
+    return;
+  }
+
+  /* 正常流程 */
+  S.playerName = val;
+  sfxSelect();
+  $("name-input-layer").classList.remove("show");
+  S.backlog.push({ speaker: "▸ 输入", text: "我的名字是「" + val + "」" });
+  const n = STORY[S.cur];
+  if (n && n.next) go(n.next);
+});
+
+/* 回车也能确认 */
+$("name-field").addEventListener("keydown", e => {
+  if (e.key === "Enter") $("name-confirm").click();
+});
+
+function advance() {
+  if (S.typing) { finishType(); return; }
+  const n = STORY[S.cur];
+  if (!n || n.choices) return;
+  if (n.next) go(n.next);
+}
+
+/* ============ 按钮交互 ============ */
+document.querySelectorAll(".hotspot[data-act]").forEach(el => {
+  el.addEventListener("click", e => {
+    e.stopPropagation();
+    const act = el.dataset.act;
+
+if (act === "save") { openSavePanel(); }
+if (act === "load") { openLoadPanel(); }
+    if (act === "option") $("option-overlay").classList.add("show");
+    if (act === "skip") {
+      S.skipping = !S.skipping;
+      S.auto = false;
+      $("auto-indicator").classList.remove("show");
+      if (S.skipping) { showToast("快进中…"); advance(); }
+      else showToast("停止快进");
+    }
+    if (act === "menu") $("menu-overlay").classList.add("show");
+    if (act === "auto") {
+      S.auto = !S.auto;
+      S.skipping = false;
+      $("auto-indicator").classList.toggle("show", S.auto);
+      if (S.auto && !S.typing) S.autoTimer = setTimeout(() => advance(), 2200);
+      if (!S.auto) clearTimeout(S.autoTimer);
+    }
+    if (act === "backlog") openBacklog();
+    if (act === "hide") {
+      S.hidden = !S.hidden;
+      $("game").classList.toggle("hide-ui", S.hidden);
+    }
+    if (act === "quit") {
+      $("title-screen").classList.remove("hidden");
+      S.skipping = false; S.auto = false;
+      $("auto-indicator").classList.remove("show");
+    }
+  });
+});
+
+$("dialog-click").addEventListener("click", () => {
+  if (S.hidden) { S.hidden = false; $("game").classList.remove("hide-ui"); return; }
+  if (choicesEl.classList.contains("show")) return;  // 选项时不响应
+  S.skipping = false;
+  advance();
+});
+
+/* 菜单 */
+$("menu-overlay").addEventListener("click", e => {
+  const m = e.target.dataset.m;
+  if(!m) return;
+  if(m === "resume") $("menu-overlay").classList.remove("show");
+  if(m === "save"){ $("menu-overlay").classList.remove("show"); openSavePanel(); }
+  if(m === "load"){ $("menu-overlay").classList.remove("show"); openLoadPanel(); }
+  if(m === "restart"){
+    S.flags = {}; S.backlog = [];
+    go(STORY.start);
+    $("menu-overlay").classList.remove("show");
+  }
+});
+
+function doLoad() {
+  const d = localStorage.getItem("vnSave");
+  if (!d) { showToast("没有存档"); return; }
+  const p = JSON.parse(d);
+  S.flags = p.flags || {};
+  S.backlog = p.backlog || [];
+  S.playerName = p.playerName || "";   // ← 加这行，恢复玩家名字
+  $("title-screen").classList.add("hidden");
+  startBGM();
+  go(p.cur);
+}
+
+/* 回顾 */
+function openBacklog() {
+  const list = $("backlog-list");
+  list.innerHTML = "";
+  S.backlog.forEach(item => {
+    const d = document.createElement("div");
+    d.className = "backlog-item";
+    d.innerHTML = `<div class="bl-speaker">${item.speaker}</div><div class="bl-text">${item.text.replace(/\n/g, "<br>")}</div>`;
+    list.appendChild(d);
+  });
+  $("backlog-overlay").classList.add("show");
+  list.scrollTop = list.scrollHeight;
+}
+$("backlog-close").onclick = () => $("backlog-overlay").classList.remove("show");
+
+/* 标题 */
+// 封面按钮点击 - 用位置判断是"开始"还是"继续"
+$("title-btn").addEventListener("click", e => {
+  const rect = e.target.getBoundingClientRect();
+  const y = (e.clientY - rect.top) / rect.height;
+
+  if(y < 0.74){
+    // 开始
+    $("title-screen").classList.add("hidden");
+    S.flags = {}; S.backlog = [];
+    startBGM();
+    go(STORY.start);
+  } else {
+    // 继续
+    doLoad();
+  }
+});
+
+/* Toast 提示 */
+function showToast(msg) {
+  let t = document.getElementById("toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    t.style.cssText = "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 28px;border-radius:4px;font-size:12px;letter-spacing:.2em;z-index:99999;opacity:0;transition:opacity .3s;pointer-events:none;font-family:inherit";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = "1";
+  clearTimeout(t._t);
+  t._t = setTimeout(() => { t.style.opacity = "0"; }, 1500);
+}
+
+
+$("opt-close-btn").onclick = () => $("option-overlay").classList.remove("show");
+$("save-close").onclick = () => $("save-overlay").classList.remove("show");
+$("load-close").onclick = () => $("load-overlay").classList.remove("show");
+
+/* 设置存取 */
+function saveSettings(){
+  localStorage.setItem("vnSettings", JSON.stringify({
+    sfxEnabled: SFX.enabled,
+    sfxVolume: SFX.volume,
+    bgmEnabled: SFX.bgmEnabled,
+    bgmVolume: SFX.bgmVolume,
+    textSpeed: S.textSpeed || 35
+  }));
+}
+
+/* ============ 存档系统 ============ */
+const SLOT_MAX = 6;  // 存档槽数量
+
+function getAllSaves(){
+  const all = {};
+  for(let i=1;i<=SLOT_MAX;i++){
+    const d = localStorage.getItem("vnSave"+i);
+    all[i] = d ? JSON.parse(d) : null;
+  }
+  return all;
+}
+
+function saveToSlot(slot){
+  const data = {
+    playerName: S.playerName,
+    cur: S.cur,
+    flags: S.flags,
+    backlog: S.backlog,
+    day: STORY[S.cur] ? STORY[S.cur].day : "?",
+    text: S.full.slice(0,30),
+    time: new Date().toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})
+  };
+  localStorage.setItem("vnSave"+slot, JSON.stringify(data));
+  showToast("已存至 " + slot + " 号槽");
+  renderSaveSlots();
+  renderLoadSlots();
+}
+
+function deleteSlot(slot, e){
+  e.stopPropagation();
+  localStorage.removeItem("vnSave"+slot);
+  showToast("已删除 " + slot + " 号存档");
+  renderSaveSlots();
+  renderLoadSlots();
+}
+
+function renderSaveSlots(){
+  const el = $("save-slots");
+  el.innerHTML = "";
+  const saves = getAllSaves();
+  for(let i=1;i<=SLOT_MAX;i++){
+    const s = saves[i];
+    const div = document.createElement("div");
+    div.className = "slot" + (s ? "" : " empty");
+    if(s){
+      div.innerHTML = `
+        <div class="slot-num">${i}</div>
+        <div class="slot-info">
+          <div class="slot-day">DAY ${s.day || "?"}</div>
+          <div class="slot-time">${s.time}</div>
+          <div class="slot-text">${s.text}…</div>
+        </div>
+        <div class="slot-del" onclick="deleteSlot(${i},event)">✕</div>
+      `;
+      div.onclick = () => {
+        saveToSlot(i);
+      };
+    } else {
+      div.innerHTML = `
+        <div class="slot-num">${i}</div>
+        <div class="slot-info">
+          <div class="slot-empty-text">空</div>
+        </div>
+        <div class="slot-del" onclick="deleteSlot(${i},event)">✕</div>
+      `;
+      div.onclick = () => {
+        saveToSlot(i);
+      };
+    }
+    el.appendChild(div);
+  }
+}
+
+function renderLoadSlots(){
+  const el = $("load-slots");
+  el.innerHTML = "";
+  const saves = getAllSaves();
+  for(let i=1;i<=SLOT_MAX;i++){
+    const s = saves[i];
+    const div = document.createElement("div");
+    div.className = "slot" + (s ? "" : " empty");
+    if(s){
+      div.innerHTML = `
+        <div class="slot-num">${i}</div>
+        <div class="slot-info">
+          <div class="slot-day">DAY ${s.day || "?"}</div>
+          <div class="slot-time">${s.time}</div>
+          <div class="slot-text">${s.text}…</div>
+        </div>
+      `;
+      div.onclick = () => {
+        S.flags = s.flags || {};
+        S.playerName = s.playerName || "";
+        S.backlog = s.backlog || [];
+        $("title-screen").classList.add("hidden");
+        $("load-overlay").classList.remove("show");
+        $("menu-overlay").classList.remove("show");
+        startBGM();
+        go(s.cur);
+        showToast("已读取 " + i + " 号存档");
+      };
+    } else {
+      div.innerHTML = `
+        <div class="slot-num">${i}</div>
+        <div class="slot-info">
+          <div class="slot-empty-text">空</div>
+        </div>
+      `;
+      div.onclick = () => {};  // 空槽不响应
+    }
+    el.appendChild(div);
+  }
+}
+
+// 打开存档/读档面板
+function openSavePanel(){
+  renderSaveSlots();
+  $("save-overlay").classList.add("show");
+}
+function openLoadPanel(){
+  renderLoadSlots();
+  $("load-overlay").classList.add("show");
+}
+
+function loadSettings(){
+  const d = localStorage.getItem("vnSettings");
+  if(!d) return;
+  const s = JSON.parse(d);
+  SFX.enabled = s.sfxEnabled;
+  SFX.volume = s.sfxVolume;
+  SFX.bgmEnabled = s.bgmEnabled;
+  SFX.bgmVolume = s.bgmVolume;
+  S.textSpeed = s.textSpeed;
+  // 同步UI
+  $("sw-sfx").dataset.on = SFX.enabled;
+  $("sw-bgm").dataset.on = SFX.bgmEnabled;
+  $("rng-sfx").value = SFX.volume * 1000;
+  $("rng-bgm").value = SFX.bgmVolume * 100;
+  $("rng-speed").value = S.textSpeed;
+}
+
+// BGM开关
+$("sw-bgm").onclick = function(){
+  const on = this.dataset.on === "true";
+  this.dataset.on = !on;
+  SFX.bgmEnabled = !on;
+  if(!on) startBGM();
+  else stopBGM();
+  saveSettings();  // ← 加这行
+};
+
+$("sw-sfx").onclick = function(){
+  const on = this.dataset.on === "true";
+  this.dataset.on = !on;
+  SFX.enabled = !on;
+  saveSettings();  // ← 加这行
+};
+
+$("rng-sfx").oninput = function(){
+  SFX.volume = this.value / 1000;
+  saveSettings();  // ← 加这行
+};
+
+$("rng-bgm").oninput = function(){
+  setBGMVolume(this.value / 100);
+  saveSettings();  // ← 加这行
+};
+
+$("rng-speed").oninput = function(){
+  S.textSpeed = parseInt(this.value);
+  saveSettings();  // ← 加这行
+};
+
+/* ============ 启动 ============ */
+preload(IMG).then(() => {
+  setTimeout(() => {
+  loadSettings(); 
+    $("preloader").classList.add("done");
+    $("game").classList.add("show");
+
+    // 设置固定UI图层
+    $("title-bg").src = IMG.titleBg;
+    $("title-btn").src = IMG.titleBtn;
+    $("bg-img").src     = IMG.bg1;
+    $("decor-img").src  = IMG.decor;
+    $("dialog-img").src = IMG.dialog;
+    $("topbar-img").src = IMG.topbar;
+    $("sidebar-img").src = IMG.sidebar;
+    $("char1").src = IMG.char1;
+    $("char2").src = IMG.char2;
+
+    // 检查存档
+    if (localStorage.getItem("vnSave")) {
+      // 标题画面的"继续"按钮可用
+    }
+  }, 500);
+});
+
+$("restore-click").addEventListener("click", () => {
+  S.hidden = false;
+  $("game").classList.remove("hide-ui");
+});
+
+// 鸣谢弹窗逻辑
+document.getElementById("credit-btn").onclick = (e) => {
+  e.stopPropagation(); // 防止触发标题界面的开始游戏
+  document.getElementById("credit-overlay").style.display = "flex";
+};
+
+document.getElementById("credit-close").onclick = () => {
+  document.getElementById("credit-overlay").style.display = "none";
+};
+
+// 点击遮罩层也可以关闭
+document.getElementById("credit-overlay").onclick = (e) => {
+  if(e.target.id === "credit-overlay") {
+    document.getElementById("credit-overlay").style.display = "none";
+  }
+};
+</script>
+</body>
+</html>
