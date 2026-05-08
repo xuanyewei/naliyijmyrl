@@ -69,7 +69,24 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"No
     height:16%;
   }
 }
+/* 比设计更矮的屏幕（折叠屏展开/iPad横屏） */
+@media(max-aspect-ratio:3/2) and (orientation:landscape){
+  #speaker-name{
+    bottom:26%;
+  }
+  #dialog-text{
+    bottom:9%;
+    height:13%;
+  }
+}
 
+/* 特别小的屏幕（iPhone SE 横屏等） */
+@media(max-height:400px) and (orientation:landscape){
+  #dialog-text{
+    font-size:clamp(10px, 1.4vw, 12px);
+    line-height:1.7;
+  }
+}
 #layers img.layer{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 
 .z-bg{z-index:1}
