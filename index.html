@@ -13,11 +13,76 @@
 html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif}
 
 /* 竖屏提示 */
-#rotate-hint{position:fixed;inset:0;background:#fafafa;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px}
-#rotate-hint p{font-size:13px;letter-spacing:.2em;color:#555}
-#rotate-hint .ph{width:50px;height:70px;border:2px solid #0a0a0a;border-radius:8px;animation:rh 2s ease-in-out infinite}
-@keyframes rh{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
-@media(orientation:portrait){#rotate-hint{display:flex!important}}
+/* 竖屏提示 */
+#rotate-hint{
+  position:fixed;inset:0;background:#fafafa;z-index:9999;
+  display:none;align-items:center;justify-content:center;
+  flex-direction:column;gap:20px;padding:40px 30px;
+  text-align:center;
+}
+
+.rh-icon{
+  position:relative;width:60px;height:60px;margin-bottom:10px;
+}
+.rh-phone{
+  width:36px;height:56px;border:2.5px solid #0a0a0a;border-radius:8px;
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  animation:rh-spin 2.5s ease-in-out infinite;
+}
+.rh-arrow{
+  position:absolute;top:-2px;right:-8px;
+  font-size:22px;color:#0a0a0a;
+  animation:rh-fade 2.5s ease-in-out infinite;
+}
+@keyframes rh-spin{
+  0%,30%{transform:translate(-50%,-50%) rotate(0)}
+  50%,80%{transform:translate(-50%,-50%) rotate(90deg)}
+  100%{transform:translate(-50%,-50%) rotate(0)}
+}
+@keyframes rh-fade{
+  0%,30%{opacity:1}
+  50%,80%{opacity:0}
+  100%{opacity:1}
+}
+
+.rh-title{
+  font-size:18px;font-weight:700;color:#0a0a0a;
+  letter-spacing:.2em;
+}
+
+.rh-steps{
+  display:flex;flex-direction:column;gap:6px;
+}
+.rh-steps p{
+  font-size:13px;color:#333;letter-spacing:.05em;line-height:1.6;
+}
+
+.rh-tip{
+  margin-top:10px;padding:12px 16px;
+  background:rgba(0,0,0,.04);border-radius:6px;
+}
+.rh-tip p{
+  font-size:11px;color:#888;line-height:1.8;letter-spacing:.03em;
+}
+
+#rh-force-btn{
+  margin-top:16px;padding:12px 24px;
+  background:transparent;border:1.5px solid #0a0a0a;
+  color:#0a0a0a;font-size:12px;letter-spacing:.15em;
+  cursor:pointer;font-family:inherit;border-radius:4px;
+  transition:all .2s;
+}
+#rh-force-btn:active{
+  background:#0a0a0a;color:#fafafa;
+}
+
+@media(orientation:portrait){
+  #rotate-hint{display:flex!important}
+}
+@media(orientation:landscape){
+  #rotate-hint{display:none!important}
+}
 
 /* 预加载 */
 #preloader{position:fixed;inset:0;background:#fafafa;z-index:8888;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;transition:opacity .8s}
@@ -296,7 +361,22 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"No
 </head>
 <body>
 
-<div id="rotate-hint"><div class="ph"></div><p>请横屏体验</p></div>
+<div id="rotate-hint">
+  <div class="rh-icon">
+    <div class="rh-phone"></div>
+    <div class="rh-arrow">↻</div>
+  </div>
+  <p class="rh-title">请将手机横过来</p>
+  <div class="rh-steps">
+    <p>① 关闭手机「方向锁定」/打开「自动旋转」</p>
+    <p>② 将手机横向放置</p>
+  </div>
+  <div class="rh-tip">
+    <p>如果在微信/小红书中打开：</p>
+    <p>请点击右上角 ··· 选择「用浏览器打开」</p>
+  </div>
+  <button id="rh-force-btn">我已横屏，但没反应？点这里</button>
+</div>
 
 <div id="preloader">
   <div class="p-sub">a short visual novel</div>
@@ -444,6 +524,43 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"No
 </div>
 
 <script>
+
+/* 尝试请求横屏锁定 */
+try{
+  if(screen.orientation && screen.orientation.lock){
+    screen.orientation.lock("landscape").catch(function(){});
+  }
+}catch(e){}
+
+/* "我已横屏但没反应"按钮 */
+document.addEventListener("DOMContentLoaded", function(){
+  var btn = document.getElementById("rh-force-btn");
+  if(!btn) return;
+  btn.addEventListener("click", function(){
+    // 再试一次锁定
+    try{
+      if(screen.orientation && screen.orientation.lock){
+        screen.orientation.lock("landscape").catch(function(){});
+      }
+    }catch(e){}
+
+    // 如果实际宽度已经大于高度（用户确实横了，但 CSS 没检测到）
+    if(window.innerWidth > window.innerHeight){
+      document.getElementById("rotate-hint").style.display = "none";
+      return;
+    }
+
+    // 否则给更详细的提示
+    btn.textContent = "请检查系统设置中的自动旋转开关";
+    btn.style.borderColor = "#f55";
+    btn.style.color = "#f55";
+    setTimeout(function(){
+      btn.textContent = "我已横屏，但没反应？点这里";
+      btn.style.borderColor = "#0a0a0a";
+      btn.style.color = "#0a0a0a";
+    }, 3000);
+  });
+});
 
 /* ============ 音效系统 ============ */
 let _ctx;
